@@ -9212,6 +9212,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_ptg_find_messages_title" = "Removing messages from chats";
 "lng_ptg_find_messages_confirm" = "Your messages from chats will be deleted. Continue?";
 "lng_ptg_unknown_link_warning" = "This link is not supported by the current version of Partisan Telegram. Please update the application.\n\nIf you are already using the latest version of the application, this link may not be correct.";
+"lng_ptg_block_widgets" = "Block interactive messages";
+"lng_ptg_block_widgets_about" = "Prevent HTML and JavaScript message widgets from running. Widgets work normally in fake passcode mode.";
+"lng_ptg_widget_blocked_title" = "Interactive message blocked";
+"lng_ptg_widget_blocked_text" = "HTML and JavaScript are disabled in Partisan settings.";
+
 "lng_da_title" = "Confirm dangerous actions";
 "lng_da_chat_join_check" = "Join chat or group";
 "lng_da_channel_join_check" = "Subscribe to a channel";

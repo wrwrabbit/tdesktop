@@ -2,6 +2,8 @@
 #include "settings.h"
 
 #include "core/application.h"
+#include "core/core_settings.h"
+#include "tgw/tgw_state.h"
 #include "main/main_session.h"
 #include "main/main_domain.h"
 #include "storage/storage_domain.h"
@@ -10,6 +12,21 @@
 #include "actions/logout.h"
 
 namespace PTG {
+
+    bool BlockInteractiveMessages() {
+        return Core::App().settings().readPref<bool>("ptg-block-interactive-messages");
+    }
+
+    bool InteractiveMessagesBlocked() {
+        return BlockInteractiveMessages() && !IsFakeActive();
+    }
+
+    void SetBlockInteractiveMessages(bool value) {
+        Core::App().settings().writePref<bool>("ptg-block-interactive-messages", value);
+        Core::App().saveSettings();
+        Tgw::WidgetPolicyChanged();
+    }
+
 
     namespace DASettings {
         bool ChannelJoinCheck = false;

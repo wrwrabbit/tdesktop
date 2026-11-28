@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "fakepasscode/settings.h"
 #include "history/view/history_view_element.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -707,6 +708,15 @@ bool Runtime::IsExitPrevent(Fn<void()> retry) {
 	return true;
 }
 
+void Runtime::PolicyChanged() {
+	for (const auto runtime : Runtimes().list) {
+		runtime->retire(State::Released);
+		runtime->_still = nullptr;
+		runtime->_bridge = std::make_unique<Bridge>(runtime->_item);
+	}
+	PostCheck();
+}
+
 void Runtime::StateChanged(
 		const base::flat_set<not_null<HistoryItem*>> &items) {
 	if (items.empty()) {
@@ -1287,7 +1297,8 @@ bool Runtime::crashedOut() const {
 }
 
 bool Runtime::startable() const {
-	return (_state != State::Stopped)
+	return !PTG::InteractiveMessagesBlocked()
+		&& (_state != State::Stopped)
 		&& (_state != State::Failed)
 		&& currentContent()
 		&& !crashedOut()
@@ -1375,7 +1386,9 @@ void Runtime::resourcesReady(
 	} else if (!resources) {
 		failResources();
 		return;
-	} else if (Core::Quitting() || !currentContent()) {
+	} else if (PTG::InteractiveMessagesBlocked()
+		|| Core::Quitting()
+		|| !currentContent()) {
 		release();
 		return;
 	} else if (crashedOut()) {
@@ -1472,7 +1485,9 @@ void Runtime::constructed(
 	} else if (!host) {
 		fail(error);
 		return;
-	} else if (Core::Quitting() || !currentContent()) {
+	} else if (PTG::InteractiveMessagesBlocked()
+		|| Core::Quitting()
+		|| !currentContent()) {
 		release();
 		return;
 	} else if (crashedOut()) {
@@ -1654,7 +1669,8 @@ void Runtime::linkRequested(
 		not_null<RendererCore*> renderer,
 		const std::string &url,
 		bool telegram) {
-	if (_state != State::Live
+	if (PTG::InteractiveMessagesBlocked()
+		|| _state != State::Live
 		|| renderer.get() != _live.get()
 		|| !renderer->attached()) {
 		return;
@@ -1678,7 +1694,8 @@ void Runtime::botRequested(
 		bool wallet,
 		const twidget::WalletCall *call,
 		Fn<void(const twidget::WidgetRequestOutcome &outcome)> respond) {
-	if (_state != State::Live
+	if (PTG::InteractiveMessagesBlocked()
+		|| _state != State::Live
 		|| renderer.get() != _live.get()
 		|| !renderer->attached()) {
 		respond({ .failure = twidget::WidgetRequestFailure::Failed });
@@ -1714,7 +1731,8 @@ void Runtime::walletCalled(
 void Runtime::copyRequested(
 		not_null<RendererCore*> renderer,
 		const std::string &text) {
-	if (_state != State::Live
+	if (PTG::InteractiveMessagesBlocked()
+		|| _state != State::Live
 		|| renderer.get() != _live.get()
 		|| !renderer->attached()) {
 		return;
@@ -1736,7 +1754,8 @@ void Runtime::copyRequested(
 }
 
 void Runtime::watchChanged(not_null<RendererCore*> renderer, bool on) {
-	if (_state != State::Live
+	if (PTG::InteractiveMessagesBlocked()
+		|| _state != State::Live
 		|| renderer.get() != _live.get()
 		|| !renderer->attached()
 		|| !_host

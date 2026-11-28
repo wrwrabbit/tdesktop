@@ -14,7 +14,7 @@ namespace HistoryView {
 
 class UnsupportedWidget final : public Media {
 public:
-	explicit UnsupportedWidget(not_null<Element*> parent);
+	explicit UnsupportedWidget(not_null<Element*> parent, bool blocked = false);
 	~UnsupportedWidget();
 
 	QSize countOptimalSize() override;

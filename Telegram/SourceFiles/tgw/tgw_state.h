@@ -22,5 +22,6 @@ void ApplyStateUpdate(
 	not_null<Main::Session*> session,
 	const MTPDupdateMessageWidgetData &data);
 void WatchersChanged();
+void WidgetPolicyChanged();
 
 } // namespace Tgw

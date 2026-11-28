@@ -54,7 +54,7 @@ void UnsupportedNoticeCard::setTexts(
 		kDefaultTextOptions,
 		st::msgMinWidth);
 	_button = Text::String(st::semiboldTextStyle, button);
-	_buttonSize = QSize(
+	_buttonSize = button.isEmpty() ? QSize() : QSize(
 		(_button.maxWidth()
 			+ st::unsupportedNoticeButtonPadding.left()
 			+ st::unsupportedNoticeButtonPadding.right()),
@@ -167,6 +167,9 @@ void UnsupportedNoticeCard::paintColored(
 			_textLines);
 	}
 
+	if (_buttonSize.isEmpty()) {
+		return;
+	}
 	const auto button = buttonRect().translated(cardRect.topLeft());
 	const auto buttonRadius = button.height() / 2.;
 	p.setPen(Qt::NoPen);

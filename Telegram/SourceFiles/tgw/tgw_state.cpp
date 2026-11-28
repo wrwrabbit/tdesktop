@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/sender.h"
 #include "tgw/tgw_media.h"
 #include "tgw/tgw_runtime.h"
+#include "tgw/tgw_wallet.h"
 
 namespace Tgw {
 namespace {
@@ -45,6 +46,7 @@ struct Poller {
 };
 
 struct Registry {
+	Carriers all;
 	base::flat_map<uint64, Carriers> carriers;
 	base::flat_map<not_null<Main::Session*>, std::unique_ptr<Poller>> pollers;
 	bool refreshPosted = false;
@@ -234,12 +236,14 @@ void Refresh() {
 } // namespace
 
 void RegisterCarrier(not_null<WidgetMedia*> media) {
+	States().all.emplace(media);
 	if (const auto id = media->fields().widgetId) {
 		States().carriers[*id].emplace(media);
 	}
 }
 
 void UnregisterCarrier(not_null<WidgetMedia*> media) {
+	States().all.remove(media);
 	const auto id = media->fields().widgetId;
 	if (!id) {
 		return;
@@ -278,6 +282,24 @@ void ApplyStateUpdate(
 	if (media->applyState(edit)) {
 		Runtime::StateChanged({ media->parent() });
 	}
+}
+
+void WidgetPolicyChanged() {
+	Runtime::PolicyChanged();
+	RevokeWidgetWalletCalls();
+	auto items = base::flat_set<not_null<HistoryItem*>>();
+	for (const auto media : States().all) {
+		items.emplace(media->parent());
+	}
+	auto sessions = base::flat_set<not_null<Main::Session*>>();
+	for (const auto item : items) {
+		sessions.emplace(&item->history()->session());
+		item->history()->owner().requestItemViewRefresh(item);
+	}
+	for (const auto session : sessions) {
+		session->data().sendHistoryChangeNotifications();
+	}
+	WatchersChanged();
 }
 
 void WatchersChanged() {

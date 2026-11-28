@@ -19,11 +19,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace HistoryView {
 
-UnsupportedWidget::UnsupportedWidget(not_null<Element*> parent)
+UnsupportedWidget::UnsupportedWidget(not_null<Element*> parent, bool blocked)
 : Media(parent)
 , _link(std::make_shared<LambdaClickHandler>([] {
 	Core::UpdateApplication();
 })) {
+	if (blocked) {
+		_link = nullptr;
+		_card.setTexts(
+			tr::lng_ptg_widget_blocked_title(tr::now),
+			tr::lng_ptg_widget_blocked_text(tr::now),
+			QString());
+		return;
+	}
 	_card.setTexts(
 		tr::lng_unsupported_message_title(tr::now),
 		tr::lng_unsupported_message_text(tr::now),

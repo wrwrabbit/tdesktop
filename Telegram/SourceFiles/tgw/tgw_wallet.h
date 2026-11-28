@@ -19,6 +19,8 @@ namespace Tgw {
 
 [[nodiscard]] UserData *QueryBot(not_null<HistoryItem*> item);
 
+void RevokeWidgetWalletCalls();
+
 void RunWalletCall(
 	not_null<HistoryItem*> item,
 	not_null<QWidget*> window,

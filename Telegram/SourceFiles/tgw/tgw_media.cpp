@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "data/data_peer.h"
 #include "dialogs/ui/dialogs_message_view.h"
+#include "fakepasscode/settings.h"
 #include "history/view/media/history_view_html_widget.h"
 #include "history/view/media/history_view_unsupported_widget.h"
 #include "history/view/history_view_item_preview.h"
@@ -237,6 +238,9 @@ std::unique_ptr<HistoryView::Media> WidgetMedia::createView(
 		not_null<HistoryView::Element*> message,
 		not_null<HistoryItem*> realParent,
 		HistoryView::Element *replacing) {
+	if (PTG::InteractiveMessagesBlocked()) {
+		return std::make_unique<HistoryView::UnsupportedWidget>(message, true);
+	}
 	const auto &html = this->html();
 	if (!html.isEmpty()) {
 		return std::make_unique<HistoryView::HtmlWidget>(
