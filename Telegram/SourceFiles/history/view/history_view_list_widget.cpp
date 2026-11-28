@@ -769,7 +769,8 @@ ListWidget::ListWidget(
 			if (needConfirm) {
 				const auto item = _session->data().message(reaction.context);
 				if (item) {
-					needConfirm = !ranges::contains(item->chosenReactions(), reaction.id);
+					needConfirm = !item->reactionsAreTags()
+						&& !ranges::contains(item->chosenReactions(), reaction.id);
 				}
 			}
 			if (!needConfirm) {
@@ -4404,12 +4405,34 @@ void ListWidget::toggleFavoriteReaction(not_null<Element*> view) const {
 			favorite,
 			&Data::Reaction::id)) {
 		return;
-	} else if (!ranges::contains(item->chosenReactions(), favorite)) {
-		if (const auto top = itemTop(view); top >= 0) {
-			view->animateReaction({ .id = favorite });
-		}
 	}
-	item->toggleReaction(favorite, HistoryReactionSource::Quick);
+	const auto id = item->fullId();
+	const auto action = crl::guard(this, [=] {
+		const auto item = session().data().message(id);
+		if (!item) {
+			return;
+		}
+		if (!ranges::contains(item->chosenReactions(), favorite)) {
+			if (const auto view = viewForItem(item)) {
+				view->animateReaction({ .id = favorite });
+			}
+		}
+		item->toggleReaction(favorite, HistoryReactionSource::Quick);
+	});
+	if (PTG::DASettings::isMakeReactionCheckEnabled()
+		&& !item->reactionsAreTags()
+		&& !ranges::contains(item->chosenReactions(), favorite)) {
+		controller()->show(Ui::MakeConfirmBox({
+			.text = tr::lng_allow_dangerous_action(),
+			.confirmed = [=](Fn<void()> close) {
+				close();
+				action();
+			},
+			.confirmText = tr::lng_allow_dangerous_action_confirm(),
+		}));
+		return;
+	}
+	action();
 }
 
 void ListWidget::trySwitchToWordSelection() {
@@ -4643,7 +4666,8 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 				if (needConfirm) {
 					const auto item = session().data().message(reaction.context);
 					if (item) {
-						needConfirm = !ranges::contains(item->chosenReactions(), reaction.id);
+						needConfirm = !item->reactionsAreTags()
+							&& !ranges::contains(item->chosenReactions(), reaction.id);
 					}
 				}
 				if (!needConfirm) {

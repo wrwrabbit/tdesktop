@@ -3059,7 +3059,8 @@ void Element::refreshReactions() {
 					const auto strong = weak.get();
 					if (strong) {
 						const auto item = strong->data();
-						needConfirm = !ranges::contains(item->chosenReactions(), id);
+						needConfirm = !item->reactionsAreTags()
+							&& !ranges::contains(item->chosenReactions(), id);
 					}
 				}
 				if (!needConfirm) {

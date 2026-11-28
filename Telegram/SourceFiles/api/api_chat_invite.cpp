@@ -400,7 +400,7 @@ void ConfirmSubscriptionBox(
 	};
 
 	auto confirmText = tr::lng_channel_invite_subscription_button();
-	state->saveButton = box->addButton(std::move(confirmText), [=] {
+	const auto subscribe = crl::guard(box, [=] {
 		if (state->api) {
 			return;
 		}
@@ -421,6 +421,20 @@ void ConfirmSubscriptionBox(
 			amount,
 			Settings::SmallBalanceSubscription{ .name = name },
 			done);
+	});
+	state->saveButton = box->addButton(std::move(confirmText), [=] {
+		if (!PTG::DASettings::isChannelJoinCheckEnabled()) {
+			subscribe();
+			return;
+		}
+		box->uiShow()->show(Ui::MakeConfirmBox({
+			.text = tr::lng_allow_dangerous_action(),
+			.confirmed = [=](Fn<void()> close) {
+				close();
+				subscribe();
+			},
+			.confirmText = tr::lng_allow_dangerous_action_confirm(),
+		}));
 	});
 
 	if (const auto saveButton = state->saveButton) {
@@ -720,15 +734,22 @@ void CheckChatInvite(
 							SubmitChatInvite(weak, session, hash, isGroup);
 						};
 
-						if (!PTG::DASettings::isChatJoinCheckEnabled()) {
+						const auto needsConfirmation = isGroup
+							? PTG::DASettings::isChatJoinCheckEnabled()
+							: PTG::DASettings::isChannelJoinCheckEnabled();
+						if (!needsConfirmation) {
 							action();
-						}
-						else {
-							controller->show(Ui::MakeConfirmBox({
-									.text = tr::lng_allow_dangerous_action(),
-									.confirmed = [=](Fn<void()>&& close) { action(); close(); },
-									.confirmText = tr::lng_allow_dangerous_action_confirm(),
-								}), Ui::LayerOption::CloseOther);
+						} else if (const auto strong = weak.get()) {
+							strong->show(Ui::MakeConfirmBox({
+								.text = tr::lng_allow_dangerous_action(),
+								.confirmed = [=](Fn<void()> close) {
+									close();
+									if (weak) {
+										action();
+									}
+								},
+								.confirmText = tr::lng_allow_dangerous_action_confirm(),
+							}));
 						}
 					}));
 			if (invitePeekChannel) {

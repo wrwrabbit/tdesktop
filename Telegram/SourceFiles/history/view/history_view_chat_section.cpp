@@ -2522,6 +2522,26 @@ void ChatWidget::sendRichDraft(
 	if (!page) {
 		return;
 	}
+	if (!options.ptg_DA_confirmed
+		&& (_peer->isChat() || _peer->isChannel())
+		&& PTG::DASettings::isPostCommentCheckEnabled()) {
+		const auto history = _history;
+		options.ptg_DA_confirmed = 1;
+		const auto action = crl::guard(this, [=] {
+			if (_history == history) {
+				sendRichDraft(page, options);
+			}
+		});
+		controller()->show(Ui::MakeConfirmBox({
+			.text = tr::lng_allow_dangerous_action(),
+			.confirmed = [=](Fn<void()> close) {
+				close();
+				action();
+			},
+			.confirmText = tr::lng_allow_dangerous_action_confirm(),
+		}), Ui::LayerOption::CloseOther);
+		return;
+	}
 	const auto ephemeral = session().ephemeralMessages()
 		.isEphemeralBotReply(replyTo().messageId);
 	if (ephemeral && options.scheduled) {
@@ -3034,23 +3054,9 @@ void ChatWidget::sendBotStartCommand() {
 		updateControlsVisibility();
 		return;
 	}
-	const auto action = crl::guard(this, [=] {
-		session().api().sendBotStart(controller()->uiShow(), _peer->asUser());
-		updateControlsVisibility();
-		updateControlsGeometry();
-	});
-	if (PTG::DASettings::isStartBotCheckEnabled()) {
-		controller()->show(Ui::MakeConfirmBox({
-			.text = tr::lng_allow_dangerous_action(),
-			.confirmed = [=](Fn<void()> close) {
-				close();
-				action();
-			},
-			.confirmText = tr::lng_allow_dangerous_action_confirm(),
-		}), Ui::LayerOption::CloseOther);
-		return;
-	}
-	action();
+	session().api().sendBotStart(controller()->uiShow(), _peer->asUser());
+	updateControlsVisibility();
+	updateControlsGeometry();
 }
 
 bool ChatWidget::clearMaybeSendStart() {
@@ -3087,22 +3093,7 @@ void ChatWidget::checkMaybeSendBotStart() {
 }
 
 void ChatWidget::joinChannelAction() {
-	if (const auto channel = _peer->asChannel()) {
-		auto joinGroup = [=]() {session().api().joinChannel(channel); };
-		if (!PTG::DASettings::isChatJoinCheckEnabled()) {
-			joinGroup();
-		}
-		else {
-			controller()->show(Ui::MakeConfirmBox({
-			.text = tr::lng_allow_dangerous_action(),
-			.confirmed = [=](Fn<void()>&& close) {
-				joinGroup(); close(); },
-			.confirmText = tr::lng_allow_dangerous_action_confirm(),
-				}), Ui::LayerOption::CloseOther);
-		}
-	} else {
-		updateControlsVisibility();
-	}
+	joinGroupAction();
 }
 
 void ChatWidget::joinGroupAction() {
