@@ -709,7 +709,7 @@ bool Runtime::IsExitPrevent(Fn<void()> retry) {
 }
 
 void Runtime::PolicyChanged() {
-	for (const auto runtime : Runtimes().list) {
+	for (const auto &runtime : Runtimes().list) {
 		runtime->retire(State::Released);
 		runtime->_still = nullptr;
 		runtime->_bridge = std::make_unique<Bridge>(runtime->_item);

@@ -288,15 +288,15 @@ void WidgetPolicyChanged() {
 	Runtime::PolicyChanged();
 	RevokeWidgetWalletCalls();
 	auto items = base::flat_set<not_null<HistoryItem*>>();
-	for (const auto media : States().all) {
+	for (const auto &media : States().all) {
 		items.emplace(media->parent());
 	}
 	auto sessions = base::flat_set<not_null<Main::Session*>>();
-	for (const auto item : items) {
+	for (const auto &item : items) {
 		sessions.emplace(&item->history()->session());
 		item->history()->owner().requestItemViewRefresh(item);
 	}
-	for (const auto session : sessions) {
+	for (const auto &session : sessions) {
 		session->data().sendHistoryChangeNotifications();
 	}
 	WatchersChanged();

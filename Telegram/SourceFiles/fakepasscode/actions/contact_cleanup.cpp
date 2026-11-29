@@ -88,7 +88,7 @@ void ContactCleanup::loadContacts(int attempt) {
 			histories.push_back(_session->data().history(user));
 		}
 		_pending = int(histories.size()) + 2;
-		for (const auto history : histories) {
+		for (const auto &history : histories) {
 			const auto peer = history->peer;
 			_session->data().stories().clearStoriesForPeer(peer->id);
 			Core::App().closeChatFromWindows(peer);
