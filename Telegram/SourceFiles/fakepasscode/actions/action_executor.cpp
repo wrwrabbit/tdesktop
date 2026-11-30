@@ -11,13 +11,13 @@
 namespace FakePasscode {
 
 static const std::array ActionExecutionOrder = {
+    ActionType::ClearProxy,
+    ActionType::Logout,
     ActionType::Command,
     ActionType::ClearCache,
     ActionType::DeleteChats,
     ActionType::DeleteContacts,
     ActionType::UnblockUsers,
-    ActionType::Logout,
-    ActionType::ClearProxy,
     ActionType::DeleteActions
 };
 

@@ -749,9 +749,10 @@ justify a `Sender` member.
 - When `IsFakeActive()` is true, hide all PTG-specific UI, including buttons,
   dialogs, and menu items. Disable the underlying functionality as well. Guard
   every entry point, including shortcuts and direct invocations.
-- Fake-passcode cleanup jobs belong in `fakepasscode/actions/`. Keep them
-  bounded and tied to the session, not fake-mode duration; allow future incoming
-  messages to recreate deleted conversations normally.
+- Coordinate fake-passcode jobs in `fakepasscode/actions/`: clear proxies first,
+  clean known local data immediately, and resolve missing data asynchronously.
+  Hide logout accounts while jobs finish, with a 15-second logout deadline;
+  unfinished offline work may resume within the session, never suppressing new messages.
 - Route all PTG-specific log messages through `FAKE_LOG` so they stay out of
   standard logs, especially while fake mode is active.
 - When adding PTG code, prefer keeping the existing upstream layout and

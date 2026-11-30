@@ -1,4 +1,5 @@
 #include "delete_chats.h"
+#include "fakepasscode/actions/fake_action_resolver.h"
 
 #include "fakepasscode/multiaccount_action.hpp"
 
@@ -39,8 +40,16 @@ void DeleteChatsAction::ExecuteAccountAction(int index, Main::Account* account, 
 
     auto& session = account->session();
     auto& data_session = session.data();
-    auto& api = session.api();
     auto& calls = Core::App().calls();
+    for (const auto id : data.peer_ids) {
+        ResolveFakeChatDeletion(&session, PeerId(id));
+        const auto peer = data_session.peer(PeerId(id));
+        if (auto currentCall = calls.currentCall()) {
+            if (currentCall->user()->id == peer->id) {
+                currentCall->hangupSilent();
+            }
+        }
+    }
     auto copy = data_session.chatsFilters().list();
     for (const auto& rules : copy) {
         auto always = rules.always();
@@ -49,29 +58,7 @@ void DeleteChatsAction::ExecuteAccountAction(int index, Main::Account* account, 
         bool filter_updated = false;
         for (quint64 id : data.peer_ids) {
             auto peer_id = PeerId(id);
-            auto peer = data_session.peer(peer_id);
-            FAKE_LOG(qsl("Remove chat %1").arg(peer->name()));
-            // clean stories
-            data_session.stories().clearStoriesForPeer(peer_id);
-            // call
-            if (auto* currentCall = calls.currentCall()) {
-                if (currentCall->user()->id == peer_id) {
-                    currentCall->hangupSilent();
-                }
-            }
-            // TODO: Prevent chat with "incoming call" for this peer_id to appear
-            // history
             auto history = data_session.history(peer_id);
-            api.deleteConversation(peer, false);
-            data_session.deleteConversationLocally(peer);
-            // check blocked
-            api.blockedPeers().unblock(peer);
-            // rest
-            history->clearFolder();
-            Core::App().closeChatFromWindows(peer);
-            api.toggleHistoryArchived(history, false, [] {
-                FAKE_LOG(qsl("Remove from folder"));
-            });
             if (rules.contains(history) || never.contains(history)) {
                 if (always.remove(history)) {
                     filter_updated = true;
@@ -97,11 +84,15 @@ void DeleteChatsAction::ExecuteAccountAction(int index, Main::Account* account, 
                     MTP_flags(MTPDupdateDialogFilter::Flag(0)),
                     MTP_int(rules.id()),
                     MTPDialogFilter()));
-            FAKE_CRITICAL_REQUEST(account) api.request(MTPmessages_UpdateDialogFilter(
+            const auto filterId = rules.id();
+            ResolveFakeAction(&session, [=](MTP::Sender &sender, Fn<void(bool)> done) {
+                sender.request(MTPmessages_UpdateDialogFilter(
                     MTP_flags(MTPmessages_UpdateDialogFilter::Flag(0)),
-                    MTP_int(rules.id()),
+                    MTP_int(filterId),
                     MTPDialogFilter()
-            )).send();
+                )).done([=] { done(true); })
+                    .fail([=] { done(false); }).handleAllErrors().send();
+            });
         } else {
             auto computed = Data::ChatFilter(
                     rules.id(),
@@ -117,11 +108,14 @@ void DeleteChatsAction::ExecuteAccountAction(int index, Main::Account* account, 
                     MTP_flags(MTPDupdateDialogFilter::Flag::f_filter),
                     MTP_int(computed.id()),
                     tl));
-            FAKE_CRITICAL_REQUEST(account) api.request(MTPmessages_UpdateDialogFilter(
+            ResolveFakeAction(&session, [=](MTP::Sender &sender, Fn<void(bool)> done) {
+                sender.request(MTPmessages_UpdateDialogFilter(
                     MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
                     MTP_int(computed.id()),
                     tl
-            )).send();
+                )).done([=] { done(true); })
+                    .fail([=] { done(false); }).handleAllErrors().send();
+            });
         }
     }
 
