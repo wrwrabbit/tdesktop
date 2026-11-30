@@ -9,11 +9,7 @@
 
 CommandUI::CommandUI(QWidget *parent, gsl::not_null<Main::Domain*> domain, size_t index)
 : ActionUI(parent, domain, index)
-, _command(nullptr)
 , command_field_(nullptr) {
-    if (auto* action = domain->local().GetAction(index, FakePasscode::ActionType::Command); action != nullptr) {
-        _command = dynamic_cast<FakePasscode::CommandAction*>(action);
-    }
 }
 
 void CommandUI::Create(not_null<Ui::VerticalLayout *> content,
@@ -23,24 +19,30 @@ void CommandUI::Create(not_null<Ui::VerticalLayout *> content,
         object_ptr<Ui::InputField>(this, st::defaultInputField, tr::lng_command_prompt()),
         st::boxRowPadding
         );
-    if (_command) {
-        command_field_->setText(_command->GetCommand());
-    }
-    command_field_->focusedChanges(
-    ) | rpl::on_next([=] {
-        const bool hasText = command_field_->hasText();
-        if (hasText && !_command) {
-            _command = dynamic_cast<FakePasscode::CommandAction*>(_domain->local().AddOrGetIfExistsAction(_index, FakePasscode::ActionType::Command));
-        } else if (!hasText) {
-            _domain->local().RemoveAction(_index, FakePasscode::ActionType::Command);
-            _command = nullptr;
-        }
-
-        if (_command) {
-            _command->SetCommand(command_field_->getLastText());
-        }
-        _domain->local().writeAccounts();
-    }, command_field_->lifetime());
+	const auto action = dynamic_cast<FakePasscode::CommandAction*>(
+		_domain->local().GetAction(_index, FakePasscode::ActionType::Command));
+	if (action) {
+		command_field_->setText(action->GetCommand());
+	}
+	command_field_->changes(
+	) | rpl::on_next([=] {
+		auto &local = _domain->local();
+		if (_index >= local.GetFakePasscodes().size()) {
+			return;
+		}
+		const auto text = command_field_->getLastText();
+		if (text.isEmpty()) {
+			if (!local.ContainsAction(_index, FakePasscode::ActionType::Command)) {
+				return;
+			}
+			local.RemoveAction(_index, FakePasscode::ActionType::Command);
+		} else {
+			const auto action = dynamic_cast<FakePasscode::CommandAction*>(
+				local.AddOrGetIfExistsAction(_index, FakePasscode::ActionType::Command));
+			action->SetCommand(text);
+		}
+		local.writeAccounts();
+	}, command_field_->lifetime());
 
     command_field_->submits(
     ) | rpl::on_next([=] {

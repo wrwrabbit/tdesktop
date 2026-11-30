@@ -12,8 +12,8 @@ public:
                 Window::SessionController* controller = nullptr) override;
 
 private:
-    FakePasscode::CommandAction* _command;
     Ui::InputField* command_field_;
+
 };
 
 #endif //TELEGRAM_COMMAND_UI_H
