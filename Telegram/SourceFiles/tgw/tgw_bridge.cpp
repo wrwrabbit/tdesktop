@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/local_url_handlers.h"
 #include "data/data_peer.h"
 #include "data/data_thread.h"
+#include "fakepasscode/settings.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
@@ -131,7 +132,7 @@ void BotQueries::send(
 		const MTPWidgetQueryType &type,
 		const std::string &data,
 		Respond respond) {
-	if (!IsServerMsgId(msgId)) {
+	if (PTG::InteractiveMessagesBlocked() || !IsServerMsgId(msgId)) {
 		respond(Outcome(Failure::Failed));
 		return;
 	}

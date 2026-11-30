@@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwidget.h"
 #include "boxes/add_contact_box.h"
 #include "mtproto/mtproto_config.h"
+#include "fakepasscode/settings.h"
 #include "history/history.h"
 #include "history/history_item_components.h"
 #include "history/history_item_helpers.h"
@@ -1927,6 +1928,29 @@ void ApiWrap::saveStickerSets(
 }
 
 void ApiWrap::joinChannel(not_null<ChannelData*> channel) {
+	const auto needsConfirmation = channel->isBroadcast()
+		? PTG::DASettings::isChannelJoinCheckEnabled()
+		: PTG::DASettings::isChatJoinCheckEnabled();
+	if (!channel->amIn() && needsConfirmation) {
+		if (const auto show = ShowForPeer(channel)) {
+			const auto action = crl::guard(_session, [=] {
+				joinChannelConfirmed(channel);
+			});
+			show->show(Ui::MakeConfirmBox({
+				.text = tr::lng_allow_dangerous_action(),
+				.confirmed = [=](Fn<void()> close) {
+					close();
+					action();
+				},
+				.confirmText = tr::lng_allow_dangerous_action_confirm(),
+			}));
+		}
+		return;
+	}
+	joinChannelConfirmed(channel);
+}
+
+void ApiWrap::joinChannelConfirmed(not_null<ChannelData*> channel) {
 	if (channel->amIn()) {
 		session().changes().peerUpdated(
 			channel,
@@ -5093,6 +5117,33 @@ void ApiWrap::sendMessage(
 }
 
 void ApiWrap::sendBotStart(
+		std::shared_ptr<Ui::Show> show,
+		not_null<UserData*> bot,
+		PeerData *chat,
+		const QString &startTokenForChat) {
+	Expects(bot->isBot());
+
+	if (PTG::DASettings::isStartBotCheckEnabled()) {
+		const auto token = bot->botInfo->startToken;
+		const auto action = crl::guard(_session, [=] {
+			if (chat || bot->botInfo->startToken == token) {
+				sendBotStartConfirmed(show, bot, chat, startTokenForChat);
+			}
+		});
+		show->show(Ui::MakeConfirmBox({
+			.text = tr::lng_allow_dangerous_action(),
+			.confirmed = [=](Fn<void()> close) {
+				close();
+				action();
+			},
+			.confirmText = tr::lng_allow_dangerous_action_confirm(),
+		}));
+		return;
+	}
+	sendBotStartConfirmed(show, bot, chat, startTokenForChat);
+}
+
+void ApiWrap::sendBotStartConfirmed(
 		std::shared_ptr<Ui::Show> show,
 		not_null<UserData*> bot,
 		PeerData *chat,

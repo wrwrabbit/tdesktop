@@ -39,6 +39,10 @@ namespace PTG {
     SuppressHWLockLogErrorsLevel SuppressHWLockLogErrors();
     void SetSuppressHWLockLogErrors(SuppressHWLockLogErrorsLevel v);
 
+    bool BlockInteractiveMessages();
+    void SetBlockInteractiveMessages(bool value);
+    bool InteractiveMessagesBlocked();
+
     // Settings
     void SetLastVerifyCheck(TimeId);
     TimeId GetLastVerifyCheck();

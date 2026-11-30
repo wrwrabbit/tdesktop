@@ -3196,29 +3196,14 @@ void ActionsFiller::addLeaveChannelAction(not_null<ChannelData*> channel) {
 void ActionsFiller::addJoinChannelAction(
 		not_null<ChannelData*> channel) {
 	using namespace rpl::mappers;
-	auto joinChannel = [=] {
-			 channel->session().api().joinChannel(channel); 
-		};
 	auto joinVisible = AmInChannelValue(channel)
 		| rpl::map(!_1)
 		| rpl::start_spawning(_wrap->lifetime());
-	auto controller = _controller->parentController();
 	AddActionButton(
 		_wrap,
 		tr::lng_profile_join_channel(),
 		rpl::duplicate(joinVisible),
-		[=] { 
-			if (!PTG::DASettings::isChannelJoinCheckEnabled()) {
-				joinChannel();
-			}
-			else {
-				controller->show(Ui::MakeConfirmBox({
-						.text = tr::lng_allow_dangerous_action(),
-						.confirmed = [=](Fn<void()>&& close) { joinChannel(); close(); },
-						.confirmText = tr::lng_allow_dangerous_action_confirm(),
-					}), Ui::LayerOption::CloseOther);
-			} 
-		},
+		[=] { channel->session().api().joinChannel(channel); },
 		&st::infoIconAddMember);
 	_wrap->add(object_ptr<Ui::SlideWrap<Ui::FixedHeightWidget>>(
 		_wrap,

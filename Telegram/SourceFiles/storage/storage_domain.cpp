@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 #include "storage/details/storage_file_utilities.h"
 #include "storage/serialize_common.h"
+#include "tgw/tgw_state.h"
 #include "fakepasscode/actions/logout.h"
 #include "mtproto/mtproto_config.h"
 #include "main/main_domain.h"
@@ -1863,6 +1864,7 @@ bool Domain::executeFakeKey(const MTP::AuthKeyPtr &key) {
 		}
 		_fakePasscodeIndex = i;
 		ExecuteIfFake();
+		Tgw::WidgetPolicyChanged();
 		_isStartedWithFake = false;
 		return true;
 	}
@@ -1890,7 +1892,11 @@ bool Domain::IsFakeInfinityFlag() const {
 
 void Domain::SetFakePasscodeIndex(qint32 index) {
     _verificationNonce = 0;
+    const auto wasFake = IsFake();
     _fakePasscodeIndex = index;
+    if (wasFake != IsFake()) {
+        Tgw::WidgetPolicyChanged();
+    }
     if (_owner->started()) {
         _owner->walletKeyring().clear();
         _owner->walletKeyring().setUnusable(IsFake());
@@ -1949,7 +1955,7 @@ void Domain::SetCacheCleanedUpOnLock(bool cleanedUp) {
 
 void Domain::ClearFakeState() {
     _fakePasscodes.clear();
-    _fakePasscodeIndex = -1;
+    SetFakePasscodeIndex(-1);
     _fakePasscodeKeysEncrypted.clear();
     _isCacheCleanedUpOnLock = false;
     _isAdvancedLoggingEnabled = false;

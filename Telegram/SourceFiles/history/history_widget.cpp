@@ -473,22 +473,7 @@ HistoryWidget::HistoryWidget(
 	});
 	_unblock->addClickHandler([=] { unblockUser(); });
 	_botStart->addClickHandler([=] { sendBotStartCommand(); });
-	_joinChannel->addClickHandler([=] {
-		const auto channel = _peer ? _peer->asChannel() : nullptr;
-		if ((channel != nullptr && channel->isBroadcast())
-		       ? PTG::DASettings::isChannelJoinCheckEnabled() 
-			   : PTG::DASettings::isChatJoinCheckEnabled()
-		) {
-			controller->show(Ui::MakeConfirmBox({
-					.text = tr::lng_allow_dangerous_action(),
-					.confirmed = [=](Fn<void()>&& close) { joinChannel(); close(); },
-					.confirmText = tr::lng_allow_dangerous_action_confirm(),
-				}), Ui::LayerOption::CloseOther);
-		}
-		else {
-			joinChannel();
-		}
-	});
+	_joinChannel->addClickHandler([=] { joinChannel(); });
 	_muteUnmute->addClickHandler([=] { toggleMuteUnmute(); });
 	setupGiftToChannelButton();
 	setupDirectMessageButton();
@@ -6337,22 +6322,9 @@ void HistoryWidget::sendBotStartCommand() {
 		return;
 	}
 
-	auto action = [=] {
-		session().api().sendBotStart(controller()->uiShow(), _peer->asUser());
-		updateControlsVisibility();
-		updateControlsGeometry();
-	};
-
-	if (!PTG::DASettings::isStartBotCheckEnabled()) {
-		action();
-	}
-	else {
-		controller()->show(Ui::MakeConfirmBox({
-				.text = tr::lng_allow_dangerous_action(),
-				.confirmed = [=](Fn<void()>&& close) { action(); close(); },
-				.confirmText = tr::lng_allow_dangerous_action_confirm(),
-			}), Ui::LayerOption::CloseOther);
-	}
+	session().api().sendBotStart(controller()->uiShow(), _peer->asUser());
+	updateControlsVisibility();
+	updateControlsGeometry();
 }
 
 void HistoryWidget::joinChannel() {

@@ -87,6 +87,7 @@ public:
 
 	[[nodiscard]] static bool IsQuitPrevent();
 	[[nodiscard]] static bool IsExitPrevent(Fn<void()> retry);
+	static void PolicyChanged();
 	static void StateChanged(
 		const base::flat_set<not_null<HistoryItem*>> &items);
 	[[nodiscard]] static auto WatchingOnScreen()
@@ -214,7 +215,7 @@ private:
 	Fn<void()> _resize;
 	Fn<void()> _repaint;
 	Fn<void()> _heavyChanged;
-	const std::unique_ptr<Bridge> _bridge;
+	std::unique_ptr<Bridge> _bridge;
 	const std::shared_ptr<MessageMemory> _memory;
 	std::shared_ptr<Host> _host;
 	std::shared_ptr<const twidget::WidgetTheme> _theme;

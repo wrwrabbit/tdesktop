@@ -492,6 +492,13 @@ public:
 		PeerId fromPeerId);
 
 private:
+	void joinChannelConfirmed(not_null<ChannelData*> channel);
+	void sendBotStartConfirmed(
+		std::shared_ptr<Ui::Show> show,
+		not_null<UserData*> bot,
+		PeerData *chat,
+		const QString &startTokenForChat);
+
 	struct MessageDataRequest {
 		using Callbacks = std::vector<Fn<void()>>;
 

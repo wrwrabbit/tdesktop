@@ -476,7 +476,8 @@ HistoryInner::HistoryInner(
 		if (needConfirm) {
 			const auto item = session().data().message(reaction.context);
 			if (item) {
-				needConfirm = !ranges::contains(item->chosenReactions(), reaction.id);
+				needConfirm = !item->reactionsAreTags()
+					&& !ranges::contains(item->chosenReactions(), reaction.id);
 			}
 		}
 		if (!needConfirm) {
@@ -627,9 +628,9 @@ void HistoryInner::reactionChosen(const ChosenReaction &reaction) {
 		}
 	};
 
-	bool needConfirm = PTG::DASettings::isMakeReactionCheckEnabled()
-		&&
-		!ranges::contains(item->chosenReactions(), reaction.id);
+	const auto needConfirm = PTG::DASettings::isMakeReactionCheckEnabled()
+		&& !item->reactionsAreTags()
+		&& !ranges::contains(item->chosenReactions(), reaction.id);
 	if (!needConfirm) {
 		addReaction();
 	}
@@ -2850,12 +2851,34 @@ void HistoryInner::toggleFavoriteReaction(not_null<Element*> view) const {
 			favorite,
 			&Data::Reaction::id)) {
 		return;
-	} else if (!ranges::contains(item->chosenReactions(), favorite)) {
-		if (const auto top = itemTop(view); top >= 0) {
-			view->animateReaction({ .id = favorite });
-		}
 	}
-	item->toggleReaction(favorite, HistoryReactionSource::Quick);
+	const auto id = item->fullId();
+	const auto action = crl::guard(this, [=] {
+		const auto item = session().data().message(id);
+		if (!item) {
+			return;
+		}
+		if (!ranges::contains(item->chosenReactions(), favorite)) {
+			if (const auto view = item->mainView()) {
+				view->animateReaction({ .id = favorite });
+			}
+		}
+		item->toggleReaction(favorite, HistoryReactionSource::Quick);
+	});
+	if (PTG::DASettings::isMakeReactionCheckEnabled()
+		&& !item->reactionsAreTags()
+		&& !ranges::contains(item->chosenReactions(), favorite)) {
+		_controller->show(Ui::MakeConfirmBox({
+			.text = tr::lng_allow_dangerous_action(),
+			.confirmed = [=](Fn<void()> close) {
+				close();
+				action();
+			},
+			.confirmText = tr::lng_allow_dangerous_action_confirm(),
+		}));
+		return;
+	}
+	action();
 }
 
 HistoryView::SelectedQuote HistoryInner::selectedQuote(

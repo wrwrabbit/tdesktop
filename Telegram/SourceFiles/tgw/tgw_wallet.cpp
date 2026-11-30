@@ -36,6 +36,7 @@ public:
 	~WalletCalls();
 
 	[[nodiscard]] bool busy() const;
+	void revoke();
 	void run(
 		not_null<HistoryItem*> item,
 		not_null<UserData*> bot,
@@ -213,6 +214,13 @@ WalletCalls::~WalletCalls() {
 	}
 }
 
+void WalletCalls::revoke() {
+	if (_active && _active->flow->cancel()) {
+		release();
+		_released->respond(Outcome(Failure::Failed));
+	}
+}
+
 bool WalletCalls::busy() const {
 	return (_active != nullptr);
 }
@@ -340,6 +348,12 @@ UserData *QueryBot(not_null<HistoryItem*> item) {
 	const auto sender = item->originalSender();
 	const auto user = sender ? sender->asUser() : nullptr;
 	return (user && user->isBot()) ? user : nullptr;
+}
+
+void RevokeWidgetWalletCalls() {
+	for (const auto &[session, calls] : Sessions()) {
+		calls->revoke();
+	}
 }
 
 void RunWalletCall(

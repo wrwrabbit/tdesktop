@@ -226,6 +226,24 @@ void BuildFakePasscodesContent(SectionBuilder &builder) {
 		builder.addDividerText(tr::lng_hw_lock_description());
 	}
 
+	if (!PTG::IsFakeActive()) {
+		const auto blockWidgets = builder.addButton({
+			.id = u"ptg/block_interactive_messages"_q,
+			.title = tr::lng_ptg_block_widgets(),
+			.icon = { &st::menuIconLock },
+			.toggled = rpl::single(PTG::BlockInteractiveMessages()),
+		});
+		if (blockWidgets) {
+			blockWidgets->toggledValue(
+			) | rpl::filter([](bool value) {
+				return value != PTG::BlockInteractiveMessages();
+			}) | rpl::on_next([](bool value) {
+				PTG::SetBlockInteractiveMessages(value);
+			}, blockWidgets->lifetime());
+		}
+		builder.addDividerText(tr::lng_ptg_block_widgets_about());
+	}
+
 	builder.addSubsectionTitle(tr::lng_da_title());
 
 	const auto chatJoin = builder.addButton({

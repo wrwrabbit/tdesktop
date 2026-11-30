@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_stories.h"
 #include "history/view/controls/compose_controls_common.h"
+#include "fakepasscode/settings.h"
 #include "history/view/reactions/history_view_reactions_strip.h"
 #include "history/view/history_view_paid_reaction_toast.h"
 #include "history/history_location_manager.h"
@@ -667,6 +668,35 @@ void Controller::toggleLiked() {
 }
 
 bool Controller::reactionChosen(ReactionsMode mode, ChosenReaction chosen) {
+	const auto current = story();
+	if (current
+		&& !chosen.id.empty()
+		&& (mode == ReactionsMode::Message
+			|| current->sentReactionId() != chosen.id)
+		&& PTG::DASettings::isMakeReactionCheckEnabled()) {
+		const auto id = current->fullId();
+		const auto session = &current->session();
+		const auto weak = base::make_weak(this);
+		const auto action = crl::guard(session, [=] {
+			if (mode == ReactionsMode::Reaction) {
+				session->data().stories().sendReaction(id, chosen.id);
+			} else if (const auto strong = weak.get()) {
+				if (strong->_shown == id) {
+					strong->_replyArea->sendReaction(chosen.id);
+					strong->unfocusReply();
+				}
+			}
+		});
+		uiShow()->show(Ui::MakeConfirmBox({
+			.text = tr::lng_allow_dangerous_action(),
+			.confirmed = [=](Fn<void()> close) {
+				close();
+				action();
+			},
+			.confirmText = tr::lng_allow_dangerous_action_confirm(),
+		}));
+		return false;
+	}
 	auto result = true;
 	if (mode == ReactionsMode::Message) {
 		result = _replyArea->sendReaction(chosen.id);
@@ -1267,17 +1297,13 @@ ClickHandlerPtr Controller::lookupAreaHandler(QPoint point) const {
 			const auto id = suggestedReaction.reaction;
 			auto widget = _reactions->makeSuggestedReactionWidget(
 				suggestedReaction);
-			const auto raw = widget.get();
 			_areas.push_back({
 				.original = suggestedReaction.area.geometry,
 				.rotation = suggestedReaction.area.rotation,
 				.handler = std::make_shared<LambdaClickHandler>([=] {
-					raw->playEffect();
 					if (const auto now = story()) {
 						if (now->sentReactionId() != id) {
-							now->owner().stories().sendReaction(
-								now->fullId(),
-								id);
+							_reactions->applyLike(id);
 						}
 					}
 				}),
