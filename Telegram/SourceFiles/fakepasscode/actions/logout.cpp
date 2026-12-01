@@ -1,4 +1,5 @@
 #include "logout.h"
+#include "fakepasscode/actions/fake_action_resolver.h"
 
 #include "lang/lang_keys.h"
 #include "core/application.h"
@@ -34,7 +35,10 @@ void LogoutAction::ExecuteAccountAction(int index, Main::Account* account, const
         }
         break;
     case HideAccountKind::Logout:
-        Core::App().logoutWithChecksAndClear(account);
+        if (const auto window = Core::App().separateWindowFor(not_null<Main::Account*>(account))) {
+            Core::App().closeWindow(window);
+        }
+        DeferFakeLogout(account);
         break;
     default:
         break; // nothing for Logout
@@ -50,7 +54,7 @@ void LogoutAction::PostExecuteAction() {
     for (const auto& acc : list) {
         auto data = index_actions_.find(acc.index);
         if ((data != index_actions_.end())
-            && (data->second.Kind == HideAccountKind::HideAccount)) {
+            && (data->second.Kind != HideAccountKind::None)) {
             // need to send triggerAccountChanges event
             triggerAccountUpdates = true;
         }
@@ -70,10 +74,25 @@ void LogoutAction::PostExecuteAction() {
     }
 
     if (triggerAccountUpdates) {
+        auto& domain = Core::App().domain();
         if (new_account) {
-            Core::App().domain().activate(new_account);
+            domain.activate(new_account);
+        } else if (new_active < 0) {
+            if (list.size() < Main::Domain::kAbsoluteMaxAccounts()) {
+                domain.addActivated(domain.active().mtp().environment());
+            } else {
+                const auto weak = base::make_weak(&domain.active());
+                Core::App().postponeCall([weak] {
+                    if (const auto account = weak.get()) {
+                        FAKE_LOG(qsl("No account slot for logout placeholder; finishing active logout."));
+                        account->setHiddenMode(false);
+                        Core::App().logoutWithChecksAndClear(account);
+                        Core::App().domain().triggerAccountChanges();
+                    }
+                });
+            }
         }
-        Core::App().domain().triggerAccountChanges();
+        domain.triggerAccountChanges();
     }
 }
 

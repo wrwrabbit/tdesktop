@@ -14,7 +14,7 @@
 namespace PTG {
 
     bool BlockInteractiveMessages() {
-        return Core::App().settings().readPref<bool>("ptg-block-interactive-messages");
+        return Core::App().settings().readPref<bool>("ptg-block-interactive-messages", true);
     }
 
     bool InteractiveMessagesBlocked() {

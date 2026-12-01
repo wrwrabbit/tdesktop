@@ -1012,8 +1012,9 @@ PRIVATE
     fakepasscode/actions/delete_actions.cpp
     fakepasscode/actions/logout.cpp
     fakepasscode/actions/command.cpp
-    fakepasscode/actions/contact_cleanup.cpp
-    fakepasscode/actions/contact_cleanup.h
+    fakepasscode/actions/fake_action_cleanup.cpp
+    fakepasscode/actions/fake_action_resolver.cpp
+    fakepasscode/actions/fake_action_resolver.h
     fakepasscode/actions/delete_contacts.cpp
     fakepasscode/actions/unblock_users.cpp
     fakepasscode/actions/delete_chats.cpp

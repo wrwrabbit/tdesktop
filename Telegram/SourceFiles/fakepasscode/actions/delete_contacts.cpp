@@ -1,5 +1,5 @@
 #include "delete_contacts.h"
-#include "fakepasscode/actions/contact_cleanup.h"
+#include "fakepasscode/actions/fake_action_resolver.h"
 
 #include "lang/lang_keys.h"
 #include "fakepasscode/log/fake_log.h"
@@ -23,7 +23,7 @@ void DeleteContactsAction::ExecuteAccountAction(int index, Main::Account* accoun
         return;
     }
 
-    StartContactCleanup(account->maybeSession());
+    ResolveFakeContactCleanup(account->maybeSession());
 }
 
 ActionType DeleteContactsAction::GetType() const {
