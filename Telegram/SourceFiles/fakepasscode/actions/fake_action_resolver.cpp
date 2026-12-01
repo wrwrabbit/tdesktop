@@ -16,12 +16,13 @@ class FakeActionResolver final
 public:
 	explicit FakeActionResolver(not_null<Main::Session*> session);
 	void start();
-	void add(ResolvedAction action);
+	void add(ResolvedAction action, bool network = true);
 	void logout();
 
 private:
 	struct Job {
 		ResolvedAction run;
+		bool network = true;
 		bool sent = false;
 		int attempts = 0;
 	};
@@ -91,9 +92,10 @@ void FakeActionResolver::start() {
 	}, _lifetime);
 }
 
-void FakeActionResolver::add(ResolvedAction action) {
+void FakeActionResolver::add(ResolvedAction action, bool network) {
 	_jobs.emplace(++_nextId, std::make_shared<Job>(Job{
 		.run = std::move(action),
+		.network = network,
 	}));
 	schedule();
 }
@@ -106,7 +108,7 @@ void FakeActionResolver::logout() {
 }
 
 void FakeActionResolver::schedule() {
-	if (_posted || _finished || _waiting) {
+	if (_posted || _finished) {
 		return;
 	}
 	_posted = true;
@@ -119,10 +121,16 @@ void FakeActionResolver::schedule() {
 }
 
 void FakeActionResolver::pump() {
-	if (_finished || _waiting) {
+	if (_finished) {
 		return;
 	} else if (_jobs.empty()) {
 		finish(_logout);
+		return;
+	}
+	const auto runnable = ranges::any_of(_jobs, [&](const auto &entry) {
+		return !entry.second->sent && (!_waiting || !entry.second->network);
+	});
+	if (!runnable) {
 		return;
 	}
 	if (!_sender) {
@@ -132,9 +140,9 @@ void FakeActionResolver::pump() {
 	const auto generation = _generation;
 	const auto snapshot = _jobs;
 	for (const auto &[id, job] : snapshot) {
-		if (_finished || _waiting) {
+		if (_finished) {
 			break;
-		} else if (job->sent) {
+		} else if (job->sent || (_waiting && job->network)) {
 			continue;
 		}
 		job->sent = true;
@@ -150,7 +158,8 @@ void FakeActionResolver::pump() {
 			}
 			if (ok) {
 				strong->_jobs.erase(i);
-			} else if (strong->_session->mtp().dcstate() != MTP::ConnectedState) {
+			} else if (i->second->network
+				&& strong->_session->mtp().dcstate() != MTP::ConnectedState) {
 				i->second->sent = false;
 				strong->_waiting = true;
 			} else if (i->second->attempts < 2) {
@@ -174,9 +183,21 @@ void FakeActionResolver::expire() {
 	++_generation;
 	_sender = nullptr;
 	if (!_logout && _session->mtp().dcstate() != MTP::ConnectedState) {
+		auto expired = std::vector<int>();
 		for (auto &[id, job] : _jobs) {
-			job->sent = false;
-			job->attempts = 0;
+			if (job->network) {
+				job->sent = false;
+				job->attempts = 0;
+			} else {
+				expired.push_back(id);
+			}
+		}
+		for (const auto id : expired) {
+			_jobs.remove(id);
+		}
+		if (_jobs.empty()) {
+			finish(false);
+			return;
 		}
 		_waiting = true;
 		FAKE_LOG(qsl("Fake action requests deferred until reconnection."));
@@ -207,6 +228,16 @@ void FakeActionResolver::finish(bool logout) {
 
 void ResolveFakeAction(not_null<Main::Session*> session, ResolvedAction action) {
 	Resolver(session)->add(std::move(action));
+}
+
+void ResolveFakeLocalAction(
+		not_null<Main::Session*> session,
+		Fn<void(Fn<void(bool)>)> action) {
+	Resolver(session)->add([action = std::move(action)](
+			MTP::Sender&,
+			Fn<void(bool)> done) {
+		action(std::move(done));
+	}, false);
 }
 
 void DeferFakeLogout(not_null<Main::Account*> account) {

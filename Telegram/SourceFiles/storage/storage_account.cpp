@@ -3924,20 +3924,29 @@ void Account::removeAccountSpecificData() {
 	_writeLocationsTimer.cancel();
 	_writeMapTimer.cancel();
 
-	crl::async([base = _basePath, temp = _tempPath, database = _databasePath, names = std::move(names)] {
+	const auto erasing = Core::App().domain().local().IsErasingEnabled();
+	const auto legacyTemp = LegacyTempDirectory();
+	crl::async([base = _basePath, temp = _tempPath, database = _databasePath,
+            names = std::move(names), erasing, legacyTemp] {
 		for (const auto& name : names) {
 			if (!name.endsWith(qstr("map0"))
 				&& !name.endsWith(qstr("map1"))
 				&& !name.endsWith(qstr("maps"))
 				&& !name.endsWith(qstr("configs"))) {
-				FakePasscode::FileUtils::DeleteFile(base + name);
+				FakePasscode::FileUtils::DeleteFile(base + name, erasing);
 			}
 		}
-        for (const auto& dir : { database, temp, LegacyTempDirectory(), base }) {
-            if (!FakePasscode::FileUtils::DeleteFolderRecursively(dir, true)) {
-                FAKE_LOG(qsl("%1 cannot be removed right now").arg(dir));
+        auto ok = true;
+        for (const auto &dir : { database, temp, legacyTemp, base }) {
+            if (!FakePasscode::FileUtils::DeleteFolderRecursively(dir, true, erasing)) {
+                ok = false;
             }
         }
+        crl::on_main([ok] {
+            if (!ok) {
+                FAKE_LOG(qsl("Logged-out account file cleanup incomplete."));
+            }
+        });
     });
 
 	Local::sync();
@@ -3975,7 +3984,7 @@ void Account::removeMtpDataFile() {
 	for (const auto& filename : toTry) {
 		QFile file(filename);
 		if (file.exists()) {
-			FakePasscode::FileUtils::DeleteFile(filename);
+			FakePasscode::FileUtils::DeleteFile(filename, Core::App().domain().local().IsErasingEnabled());
 			break;
 		}
 	}
