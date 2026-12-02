@@ -1,4 +1,7 @@
 #include "file_utils.h"
+#include "fakepasscode/actions/fake_action_resolver.h"
+
+#include <QtCore/QTemporaryDir>
 #include "core/file_utilities.h"
 #include "fakepasscode/log/fake_log.h"
 #include <random>
@@ -13,10 +16,10 @@
 constexpr qint64 kBufferSize = 1024;
 
 namespace FakePasscode::FileUtils {
-    FileResult DeleteFile(QString path) {
+    FileResult DeleteFile(QString path, bool erasing) {
         QFile file(path);
         ushort result = FileResult::Success;
-        if (Core::App().domain().local().IsErasingEnabled()) {
+        if (erasing) {
             result |= (file.open(QIODevice::OpenModeFlag::ReadWrite) ? FileResult::Success : FileResult::NotOpened);
             qint64 fileSize = file.size();
 
@@ -59,7 +62,8 @@ namespace FakePasscode::FileUtils {
             }
             file.close();
 
-            QString newName = GetRandomName(QFileInfo(path).dir());
+            const auto directory = QFileInfo(path).dir();
+            const auto newName = directory.absoluteFilePath(GetRandomName(directory));
 
             result |= (file.rename(newName) ?
                        FileResult::Success : FileResult::NotRenamed);
@@ -69,20 +73,25 @@ namespace FakePasscode::FileUtils {
             result |= FileResult::NotDeleted;
         }
 
-        FAKE_LOG(qsl("%2 file cleared %1").arg(path, QString::number(result)));
         return (FileResult) result;
     }
 
-    bool DeleteFolderRecursively(QString path, bool deleteRoot) {
+    bool DeleteFolderRecursively(QString path, bool deleteRoot, bool erasing) {
+        if (path.isEmpty() || QDir(path).isRoot()) {
+            return false;
+        }
+        if (QFileInfo(path).isSymLink()) {
+            return QFile::remove(path);
+        }
         QDir dir(path);
         bool isOk = true;
         for (auto &entry: dir.entryList(QDir::Dirs | QDir::Filter::NoDotAndDotDot | QDir::Filter::Hidden)) {
-            if (!DeleteFolderRecursively(dir.path() + QDir::separator() + entry, true)) {
+            if (!DeleteFolderRecursively(dir.path() + QDir::separator() + entry, true, erasing)) {
                 isOk = false;
             }
         }
         for (auto &entry: dir.entryList(QDir::Filter::Files | QDir::Filter::Hidden)) {
-            if (DeleteFile(dir.path() + QDir::separator() + entry) != FileResult::Success) {
+            if (DeleteFile(dir.path() + QDir::separator() + entry, erasing) != FileResult::Success) {
                 isOk = false;
             }
         }
@@ -119,41 +128,123 @@ namespace FakePasscode::FileUtils {
         return name;
     }
 
-    void ClearCaches(bool restore) {
-        const auto& domain = Core::App().domain();
-        for (const auto &[index, account]: domain.accounts()) {
-            if (account->sessionExists()) {
-                auto path = account->local().getDatabasePath();
-                FAKE_LOG(qsl("Request clear path: %1").arg(path));
-                // restore means = we are executing fake pass actions
-                if (restore && domain.local().HasAccountForLogout(index)) {
-                    // nothing to do
-                    // caches will be closed as part of logout
-                    //account->session().data().cache().close();
-                    //account->session().data().cacheBigFile().close();
-                    // database will be removed as part of AfterLogoutCleanup
-                    //DeleteFolderRecursively(path, true);
-                    continue;
+    void DeleteFolderAsync(
+            QString path,
+            bool deleteRoot,
+            bool erasing,
+            Fn<void(bool)> done) {
+        crl::async([path = std::move(path), deleteRoot, erasing, done = std::move(done)] {
+            const auto ok = DeleteFolderRecursively(path, deleteRoot, erasing);
+            crl::on_main([done, ok] {
+                if (done) {
+                    done(ok);
                 }
-                // non logout account or not executing fake actions
-                account->session().data().cache().close([account = account.get(), path, index = index,
-                                                            restore] {
-                    // WARNING: account* may be invalidated here. it is not smart pointer
-                    if (!account->sessionExists()) {
-                        FAKE_LOG(qsl("Session removed for %1, delete immediately").arg(index));
-                        DeleteFolderRecursively(path, true);
-                    } else {
-                        FAKE_LOG(qsl("Try to close bigCache for %1").arg(index));
-                        account->session().data().cacheBigFile().close([=] {
-                            FAKE_LOG(qsl("Clear path: %1").arg(path));
-                            DeleteFolderRecursively(path, true);
-                            // WARNING: account* may be invalidated here. it is not smart pointer
-                            if (auto session = account->maybeSession(); restore && session != nullptr) {
-                                session->data().resetCaches();
-                            }
-                        });
+            });
+        });
+    }
+
+namespace {
+
+void RestoreSessionCache(not_null<Main::Session*> session, bool restore) {
+    if (restore && (!Core::App().passcodeLocked()
+        || !Core::App().domain().local().IsCacheCleanedUpOnLock())) {
+        session->data().resetCaches();
+    }
+}
+
+void ClearSessionCache(
+        not_null<Main::Session*> session,
+        bool restore,
+        Fn<void(bool)> done,
+        int attempt = 0) {
+    const auto locked = Core::App().passcodeLocked();
+    const auto weak = base::make_weak(session);
+    const auto path = QDir(session->local().getDatabasePath()).absolutePath();
+    const auto erasing = Core::App().domain().local().IsErasingEnabled();
+    session->data().cache().close([=] {
+        crl::on_main([=] {
+            const auto session = weak.get();
+            if (!session) {
+                done(false);
+                return;
+            }
+            if (!restore && !Core::App().passcodeLocked()) {
+                done(true);
+                return;
+            }
+            if (restore && locked != Core::App().passcodeLocked()) {
+                if (attempt < 1) {
+                    ClearSessionCache(session, restore, done, attempt + 1);
+                } else {
+                    done(false);
+                }
+                return;
+            }
+            session->data().cacheBigFile().close([=] {
+                crl::on_main([=] {
+                    const auto session = weak.get();
+                    if (!session) {
+                        done(false);
+                        return;
                     }
+                    if (!restore && !Core::App().passcodeLocked()) {
+                        done(true);
+                        return;
+                    }
+                    if (restore && locked != Core::App().passcodeLocked()) {
+                        if (attempt < 1) {
+                            ClearSessionCache(session, restore, done, attempt + 1);
+                        } else {
+                            done(false);
+                        }
+                        return;
+                    }
+                    if (!QFileInfo::exists(path)) {
+                        RestoreSessionCache(session, restore);
+                        done(true);
+                        return;
+                    }
+                    auto detached = QTemporaryDir(path + u".cleanup-XXXXXX"_q);
+                    if (!detached.isValid()
+                        || !QDir().rename(path, detached.path() + u"/cache"_q)) {
+                        RestoreSessionCache(session, restore);
+                        FAKE_LOG(qsl("Could not detach cache directory for cleanup."));
+                        done(false);
+                        return;
+                    }
+                    detached.setAutoRemove(false);
+                    RestoreSessionCache(session, restore);
+                    DeleteFolderAsync(detached.path(), true, erasing, [done](bool ok) {
+                        if (!ok) {
+                            FAKE_LOG(qsl("Detached cache cleanup incomplete."));
+                        }
+                        done(ok);
+                    });
                 });
+            });
+        });
+    });
+}
+
+} // namespace
+
+    void ClearCaches(bool restore) {
+        const auto &domain = Core::App().domain();
+        for (const auto &[index, account] : domain.accounts()) {
+            if (const auto session = account->maybeSession()) {
+                const auto weak = base::make_weak(session);
+                const auto run = [weak, restore](Fn<void(bool)> done) {
+                    if (const auto session = weak.get()) {
+                        ClearSessionCache(session, restore, std::move(done));
+                    } else {
+                        done(false);
+                    }
+                };
+                if (restore) {
+                    ResolveFakeLocalAction(session, run);
+                } else {
+                    run([](bool) {});
+                }
             }
         }
     }

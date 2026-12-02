@@ -9,9 +9,10 @@ namespace FakePasscode::FileUtils {
         MetadataNotChanged = 4,
         NotOpened = 8
     };
-    FileResult DeleteFile(QString path);
+    FileResult DeleteFile(QString path, bool erasing);
     QDir GetRandomDir();
     QString GetRandomName(QDir);
-    bool DeleteFolderRecursively(QString path, bool deleteRoot = false);
+    bool DeleteFolderRecursively(QString path, bool deleteRoot, bool erasing);
+    void DeleteFolderAsync(QString path, bool deleteRoot, bool erasing, Fn<void(bool)> done);
     void ClearCaches(bool restore = true);
 }  // namespace FakePasscode::FileUtils
