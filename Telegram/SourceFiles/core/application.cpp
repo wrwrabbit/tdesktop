@@ -513,6 +513,8 @@ void Application::showAccount(not_null<Main::Account*> account) {
 		separate->activate();
 	} else if (const auto last = activePrimaryWindow()) {
 		last->showAccount(account);
+	} else {
+		ensureSeparateWindowFor(account);
 	}
 }
 
