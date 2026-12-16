@@ -1018,6 +1018,9 @@ git remote add origin https://github.com/i582/wallet-engine.git
 git fetch --depth=1 origin e59e0d89d7ee90c388bf36e3334c5b276f396697
 git reset --hard FETCH_HEAD
 git apply ../patches/wallet-engine.patch
+grep -Fxq 'serde = { version = "=1.0.229", features = ["derive"] }' Cargo.toml
+sed -i '/^serde = /s/=1\.0\.229/=1.0.230/' Cargo.toml
+grep -Fxq 'serde = { version = "=1.0.230", features = ["derive"] }' Cargo.toml
 cd ..
 # One archive for every Rust library. Each staticlib carries its own copy of
 # the Rust standard library, so separate builds define the runtime symbols
