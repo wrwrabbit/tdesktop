@@ -35,9 +35,6 @@ void LogoutAction::ExecuteAccountAction(int index, Main::Account* account, const
         }
         break;
     case HideAccountKind::Logout:
-        if (const auto window = Core::App().separateWindowFor(not_null<Main::Account*>(account))) {
-            Core::App().closeWindow(window);
-        }
         DeferFakeLogout(account);
         break;
     default:

@@ -511,7 +511,7 @@ void Domain::closeAccountWindows(not_null<Main::Account*> account) {
 	auto another = (Main::Account*)nullptr;
 	for (auto i = _accounts.begin(); i != _accounts.end(); ++i) {
 		const auto other = not_null(i->account.get());
-		if (other == account) {
+		if (other == account || other->isHiddenMode()) {
 			continue;
 		}
 		if (Core::App().separateWindowFor(other)) {
