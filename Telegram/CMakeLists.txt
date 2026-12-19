@@ -63,12 +63,6 @@ if (WIN32)
     )
 endif()
 
-if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-    # it is set only for x64 in cmake/*.cmake files
-    # but required for win32 build in Release mode
-    add_compile_options("/bigobj")
-endif()
-
 include(cmake/generate_update_keys.cmake)
 generate_update_keys(Telegram ${res_loc}/update)
 
