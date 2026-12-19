@@ -2061,6 +2061,7 @@ release:
 # umbrella stage has to see them, see there.
 tlottieRevision = '92df98dc20'
 walletEngineRevision = 'e59e0d89d7ee90c388bf36e3334c5b276f396697'
+walletEngineSerdeScript = os.path.join(scriptPath, 'update_wallet_engine_serde.py')
 stage('tlottie', """
 version: 3
     git clone https://github.com/dkaraush/tlottie.git
@@ -2071,6 +2072,7 @@ version: 3
 stage('wallet-engine', """
 version: 3
 depends:patches/wallet-engine.patch
+depends:""" + walletEngineSerdeScript + """
 win:
     SET "GIT_LFS_SKIP_SMUDGE=1"
 mac:
@@ -2080,6 +2082,7 @@ win_mac:
     cd wallet-engine
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
+    """ + f'"{sys.executable}" "{walletEngineSerdeScript}"' + """
 """)
 
 # Every Rust library is built into one archive. A Rust staticlib carries its
@@ -2100,6 +2103,7 @@ win_mac:
 stage('tdesktop_rust', """
 version: 3.""" + tlottieRevision + '.' + walletEngineRevision + """
 depends:patches/wallet-engine.patch
+depends:wallet-engine/Cargo.toml
 win:
     SET "RUSTUP_HOME=%THIRDPARTY_DIR%\\rust\\rustup"
     SET "CARGO_HOME=%THIRDPARTY_DIR%\\rust\\cargo"
