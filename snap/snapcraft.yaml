@@ -522,6 +522,9 @@ parts:
     override-pull: |
       craftctl default
       git apply "$CRAFT_STAGE/patches/wallet-engine.patch"
+      grep -Fxq 'serde = { version = "=1.0.229", features = ["derive"] }' Cargo.toml
+      sed -i '/^serde = /s/=1\.0\.229/=1.0.230/' Cargo.toml
+      grep -Fxq 'serde = { version = "=1.0.230", features = ["derive"] }' Cargo.toml
     prime: [-./*]
     after:
       - patches
