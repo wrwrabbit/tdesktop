@@ -113,6 +113,10 @@ void PasscodesListWidget::rebuild(size_t passcodesSize) {
 }
 
 void BuildLocationSection(SectionBuilder &builder) {
+	if (PTG::IsFakeActive()) {
+		return;
+	}
+
 	builder.add(nullptr, [] {
 		return SearchEntry{
 			.id = u"ptg/location"_q,

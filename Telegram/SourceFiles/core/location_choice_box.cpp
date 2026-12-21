@@ -1,4 +1,4 @@
-﻿/*
+/*
 This file is part of Telegram Desktop,
 the official desktop application for the Telegram messaging service.
 
@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "logs.h"
 #include "fakepasscode/log/fake_log.h"
+#include "fakepasscode/ptg.h"
 #include "settings.h"
 
 #include <crl/crl.h>
@@ -546,12 +547,20 @@ void FillLocationChoiceBox(not_null<Ui::GenericBox*> box) {
 }
 
 void ShowLocationChoiceBox(not_null<Ui::Show*> show) {
+	if (PTG::IsFakeActive()) {
+		return;
+	}
+
 	show->showBox(Box([](not_null<Ui::GenericBox*> box) {
 		FillLocationChoiceBoxImpl(box, false);
 	}));
 }
 
 void ShowLocationChoiceBoxFirstRun(not_null<Ui::Show*> show) {
+	if (PTG::IsFakeActive()) {
+		return;
+	}
+
 	show->showBox(Box([](not_null<Ui::GenericBox*> box) {
 		FillLocationChoiceBoxImpl(box, true);
 	}));
