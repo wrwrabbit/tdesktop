@@ -209,7 +209,7 @@ jobs:
     environment: Release
     needs: macos-build
     name: Telegram (Universal)
-    runs-on: macos-latest
+    runs-on: depot-macos-latest
 
     env:
       UPLOAD_ARTIFACT: "true"
