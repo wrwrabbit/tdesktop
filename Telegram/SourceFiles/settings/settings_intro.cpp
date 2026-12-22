@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_codes.h"
 #include "core/location_choice_box.h"
 #include "core/binary_location.h"
+#include "fakepasscode/ptg.h"
 #include "ui/basic_click_handlers.h"
 #include "ui/wrap/fade_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -116,7 +117,8 @@ object_ptr<Ui::RpWidget> CreateIntroSettings(
 	});
 
 #ifndef OS_MAC_STORE
-	if (!Core::BinaryIsInSystemAppFolder()) {
+	if (!PTG::IsFakeActive()
+		&& !Core::BinaryIsInSystemAppFolder()) {
 		Ui::AddDivider(result);
 		Ui::AddSkip(result);
 		AddButtonWithIcon(
