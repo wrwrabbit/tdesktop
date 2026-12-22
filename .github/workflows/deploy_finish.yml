@@ -38,6 +38,11 @@ on:
         type: boolean
         required: false
         default: true
+      mac_depot_final_run_id:
+        description: 'Combine-only run ID in cpartisans/tdesktop (overrides the macOS source when set)'
+        type: string
+        required: false
+        default: ''
       releaseSnap:
         description: 'Release Snap assets?'
         type: boolean
@@ -179,7 +184,7 @@ jobs:
 
       - name: Download MacOS artifacts
         uses: dawidd6/action-download-artifact@v2
-        if: github.event.inputs.releaseMacOS == 'true'
+        if: inputs.releaseMacOS && inputs.mac_depot_final_run_id == ''
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           workflow: deploy_mac.yml
@@ -191,7 +196,7 @@ jobs:
 
       - name: Download MacOS artifacts (depot)
         uses: dawidd6/action-download-artifact@v2
-        if: github.event.inputs.releaseMacOSDepot == 'true'
+        if: inputs.releaseMacOSDepot && inputs.mac_depot_final_run_id == ''
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           workflow: deploy_mac_depot.yml
@@ -200,6 +205,21 @@ jobs:
           repo: cpartisans/tdesktop
           path: MacOS
           name: telegram-dmg
+
+      - name: Download macOS artifacts from the combine-only run
+        uses: dawidd6/action-download-artifact@v2
+        if: inputs.mac_depot_final_run_id != ''
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          workflow: deploy_mac_depot_final.yaml
+          run_id: ${{ inputs.mac_depot_final_run_id }}
+          repo: cpartisans/tdesktop
+          path: MacOS
+          name: telegram-dmg
+
+      - name: Verify the combined DMG matches the release version
+        if: inputs.mac_depot_final_run_id != ''
+        run: test -f "MacOS/td-setup-mac-${VERSION}.dmg"
 
       - name: Download Snap artifacts
         uses: dawidd6/action-download-artifact@v2
@@ -256,7 +276,7 @@ jobs:
             if (${{ inputs.releaseWindows_x64 }}) platforms.push('win-x64');
             if (${{ inputs.releaseWindows_x86 }}) platforms.push('win-x86');
             if (${{ inputs.releaseLinux }}) platforms.push('linux-x64');
-            if (${{ inputs.releaseMacOS || inputs.releaseMacOSDepot }}) platforms.push('mac');
+            if (${{ inputs.releaseMacOS || inputs.releaseMacOSDepot || inputs.mac_depot_final_run_id != '' }}) platforms.push('mac');
             const upload = require('./Telegram/build/upload_release_assets.js');
             await upload({
               github, context,

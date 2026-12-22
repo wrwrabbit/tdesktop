@@ -1,0 +1,126 @@
+name: Public Release - macOS Depot Combine
+run-name: Combine macOS artifacts from run ${{ inputs.build_run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Mac build workflow run ID in cpartisans/tdesktop'
+        type: string
+        required: true
+
+jobs:
+  trigger:
+    if: github.repository == 'wrwrabbit/tdesktop'
+    runs-on: ubuntu-latest
+    environment: Release
+    permissions: {}
+    steps:
+      - name: Dispatch the combine workflow
+        uses: actions/github-script@v8
+        env:
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        with:
+          github-token: ${{ secrets.PAT_TRIGGER }}
+          script: |
+            const runId = process.env.BUILD_RUN_ID.trim();
+            if (!/^[1-9]\d*$/.test(runId)) {
+              throw new Error('Enter the numeric workflow run ID from the Actions run URL.');
+            }
+            await github.rest.actions.createWorkflowDispatch({
+              owner: 'cpartisans',
+              repo: 'tdesktop',
+              workflow_id: 'deploy_mac_depot_final.yaml',
+              ref: 'master',
+              inputs: { build_run_id: runId },
+            });
+
+  macos-combine:
+    if: github.repository == 'cpartisans/tdesktop'
+    runs-on: depot-macos-latest
+    environment: Release
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read version from the source build
+        id: source
+        uses: actions/github-script@v8
+        env:
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        with:
+          script: |
+            const runId = process.env.BUILD_RUN_ID.trim();
+            if (!/^[1-9]\d*$/.test(runId)) {
+              throw new Error('Enter the numeric workflow run ID from the Actions run URL.');
+            }
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              ...context.repo,
+              run_id: runId,
+            });
+            const workflow = run.path.split('@')[0];
+            if (!['.github/workflows/deploy_mac_depot.yml', '.github/workflows/deploy_mac.yml'].includes(workflow)) {
+              throw new Error(`Run ${runId} is from ${workflow}. Select a production Mac build run.`);
+            }
+            const path = 'Telegram/build/ptg_version';
+            const { data: file } = await github.rest.repos.getContent({
+              ...context.repo,
+              path,
+              ref: run.head_sha,
+            });
+            require('node:fs').writeFileSync(path, Buffer.from(file.content, 'base64'));
+            core.setOutput('run_id', runId);
+
+      - name: Download ARM64 app
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          name: PTelegram_arm64_app
+          path: combine_work
+
+      - name: Download x86_64 app
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          name: PTelegram_x86_64_app
+          path: combine_work
+
+      - name: Install DMG packaging tool
+        run: brew install create-dmg
+
+      - name: Extract architecture-specific bundles
+        working-directory: combine_work
+        run: |
+          for arch in arm64 x86_64; do
+            unzip -q "Telegram.$arch.app.zip"
+            if [ -d Telegram.app ]; then
+              mv Telegram.app "Telegram.$arch.app"
+            fi
+            test -d "Telegram.$arch.app"
+          done
+
+      - name: Combine architectures and package the universal app
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+        run: Telegram/build/build_mac_release.sh combine_work
+
+      - name: Upload universal app
+        uses: actions/upload-artifact@v7
+        with:
+          name: PTelegram__universal_app
+          path: combine_work/Telegram.app.zip
+          if-no-files-found: error
+
+      - name: Upload universal DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: telegram-dmg
+          path: combine_work/td-setup-mac-*.dmg
+          if-no-files-found: error
