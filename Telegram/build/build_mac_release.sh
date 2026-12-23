@@ -186,14 +186,17 @@ else
   if [ -f "$SETUP_FILE" ]; then
     rm "$SETUP_FILE"
   fi
-  
+
+  dmg_layout=(--hide-extension Telegram.app --icon-size 100 --bless)
+  if [ "${MACOS_DMG_HEADLESS:-}" = "1" ]; then
+    dmg_layout=(--skip-jenkins)
+  fi
+
   create-dmg \
     --volname "Telegram Desktop" \
     --volicon "./Telegram.app/Contents/Resources/Icon.icns" \
-    --hide-extension "Telegram.app" \
-    --icon-size 100 \
+    "${dmg_layout[@]}" \
     --app-drop-link 400 20 \
-    --bless \
     --format UDBZ \
     "$SETUP_FILE" \
     ./Telegram.app

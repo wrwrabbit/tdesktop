@@ -282,6 +282,7 @@ jobs:
 
       - name: Combine architectures.
         env:
+          MACOS_DMG_HEADLESS: "1"
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
         run: |
