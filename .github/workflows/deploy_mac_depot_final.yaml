@@ -107,6 +107,7 @@ jobs:
 
       - name: Combine architectures and package the universal app
         env:
+          MACOS_DMG_HEADLESS: "1"
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
         run: Telegram/build/build_mac_release.sh combine_work
